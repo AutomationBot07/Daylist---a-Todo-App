@@ -1,0 +1,63 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+body {
+  background: #f7f7f4;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.font-display {
+  font-family: 'Manrope', sans-serif;
+}
+
+.todo-toggle {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid #cbd5ce;
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.todo-toggle:hover {
+  border-color: #176b4b;
+  transform: scale(1.06);
+}
+
+.todo-toggle:focus-visible {
+  outline: 3px solid rgb(4 120 87 / 25%);
+  outline-offset: 3px;
+}
+
+.todo-toggle.is-checked {
+  border-color: #176b4b;
+  background: #176b4b;
+}
+
+.todo-toggle .checkmark {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  opacity: 0;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  transform: scale(.7);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.todo-toggle.is-checked .checkmark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.is-complete .task-title {
+  color: #a8a29e;
+  text-decoration: line-through;
+}
