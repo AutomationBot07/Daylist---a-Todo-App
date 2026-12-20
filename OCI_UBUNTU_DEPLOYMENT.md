@@ -43,17 +43,33 @@ sudo apt upgrade -y
 sudo apt install -y git nginx python3-full python3-venv
 ```
 
-Configure Ubuntu's host firewall. Allow SSH before enabling it so your remote session remains reachable:
+Configure the host firewall as well as the OCI ingress rules. OCI's Ubuntu images can have a persistent `iptables` ruleset that rejects traffic before UFW's rules are considered, so `ufw allow` by itself may not open the port. Oracle documents this behavior in its [Ubuntu host firewall guide](https://blogs.oracle.com/developers/enabling-network-traffic-to-ubuntu-images-in-oracle-cloud-infrastructure). Inspect the input chain:
 
 ```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw enable
-sudo ufw status
+sudo iptables -L INPUT -n --line-numbers
 ```
 
-The OCI ingress rules and Ubuntu firewall both need to allow the web ports. Ubuntu's [UFW guide](https://ubuntu.com/server/docs/how-to/security/firewalls/) describes these host firewall commands.
+On an OCI Ubuntu image, edit its persistent rules file:
+
+```bash
+sudo nano /etc/iptables/rules.v4
+```
+
+Keep the existing SSH accept rule for port `22`. Add the following two rules **before any catch-all `REJECT` rule** in the `INPUT` chain:
+
+```text
+-A INPUT -p tcp -m state --state NEW -m tcp --dport 80 -j ACCEPT
+-A INPUT -p tcp -m state --state NEW -m tcp --dport 443 -j ACCEPT
+```
+
+Save the file, apply it, and confirm the accepts appear before `REJECT`:
+
+```bash
+sudo iptables-restore < /etc/iptables/rules.v4
+sudo iptables -L INPUT -n --line-numbers
+```
+
+The OCI ingress rules and the host firewall must both allow the web ports. Do not expose port `8000`; Uvicorn should remain bound to `127.0.0.1` behind Nginx.
 
 ## 3. Put the app on the VM
 
@@ -224,8 +240,8 @@ sudo systemctl status daylist
 
 | Symptom | Check |
 | --- | --- |
-| SSH times out | Public IP, route to Internet Gateway, OCI port 22 ingress from your IP, and `sudo ufw status`. |
-| Browser cannot connect | OCI ingress for ports 80/443, UFW rules, Nginx status, and domain DNS. |
+| SSH times out | Public IP, route to Internet Gateway, OCI port 22 ingress from your IP, and `sudo iptables -L INPUT -n --line-numbers`; preserve the SSH accept rule before any `REJECT`. |
+| Browser request times out and Nginx has no access log entry | Confirm the correct public IP, OCI ingress rules and subnet route, then inspect `sudo iptables -L INPUT -n --line-numbers`. On OCI Ubuntu, HTTP/HTTPS accepts must appear before any catch-all `REJECT`; apply persistent rules with `sudo iptables-restore < /etc/iptables/rules.v4`. |
 | Nginx shows `502 Bad Gateway` | `sudo systemctl status daylist` and `sudo journalctl -u daylist -n 100 --no-pager`; confirm Uvicorn uses `127.0.0.1:8000`. |
 | Tasks are not saved | Check that `/opt/daylist/app` is owned by `daylist` and writable, and inspect the service journal. |
 | Certbot cannot validate the domain | Verify the domain A record matches the VM public IP and port 80 is reachable from the internet. |
